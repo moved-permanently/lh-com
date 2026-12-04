@@ -57,7 +57,7 @@ const ROWS = [
   }),
   row('/message-center/notification/network/en', { headline: 'New route to Atlanta', category: 'Network', from: '2026-10-20T08:00:00.000Z' }),
   row('/message-center/notification/expired/en', { to: '2026-10-01T00:00:00.000Z' }),
-  row('/message-center/notification/later/en', { from: '2026-12-01T00:00:00.000Z' }),
+  row('/message-center/notification/later/en', { from: '2099-12-01T00:00:00.000Z' }), // not yet shown (2026-12-01 of before: since 1 Dec 2026 the block's real clock showed it)
   row('/message-center/notification/other-tenant/en', { tenants: ['lh'] }),
   row('/message-center/irreg/not-a-notification/en'),
 ];
