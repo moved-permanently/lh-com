@@ -6578,3 +6578,89 @@ A follow-up to order 55, code only, lh-com. No upload, preview or publish, no da
 - Build on main: checked after this section's push (reported in the turn).
 
 **Left uncommitted:** `.migration/project.json` (not mine); the three local library files of order 55 (workspace content, not in git); the scratch files in /tmp/so56.
+
+## Standing order 57 (2026-12-04, about 17:15 to 20:00 CET), with its final section
+
+Code only, lh-com: the block library builder, so the migration session can build the libraries of all ten sites from DA's token-free copies and upload them afterwards. I uploaded nothing: no upload, preview or publish, no airline host, no DA request.
+
+**Item 1, the crash.** Article Header (mobile-video) has 36 uses, each with a video in its first row. With no picture-first use, `best(plain)` was undefined and addVariant failed (`TypeError … reading 'block'`, reproduced on a fixture of that shape). Now:
+- The variant's entry comes from its best sample: a picture-first one, else a video-first one, else any first use on a page. The video entry still sits beside a picture-first one.
+- addVariant skips a variant without any sample and names it in the run's output ("… : no sample"); the build never crashes on it.
+- The old preference for a sample holding " {mobile}" is gone: it was a marker, which the order 55 refusal would reject.
+- A build from the workspace's own lh-com content, into a temporary folder, ran through: 56 block documents, 307 variants, `article-header (mobile-video)` from its 36 pages.
+  - Four entries of that local copy still hold markers and were refused (order 55); DA's token-free copies have none.
+  - The library folder in the workspace was not touched.
+
+**Item 2, the extras for every site.**
+- Spacer (with its l, from-768 and below-768 entries) and Divider go into every site's library. The app entries and Nav tools stay lh-com's.
+- The Section Metadata Style row and the page's Headings row offer only what the site's theme reads (tools/library/site-styles.mjs), in SECTION_STYLE_LABELS's `Label=value` form; a theme that reads none gets no row. A style is read when:
+  - a heading choice: the brand's theme has that choice on one of its page types;
+  - Small print: the theme has a small text size;
+  - Wide text: the theme's running text is not full width already;
+  - the spacing and divider styles: token-free.js draws them for every live theme;
+  - Padded, Column view, Parallax image, Narrow quote, Headings two thirds and the link layouts: a rule for their class, in its place, in styles.css (unscoped or `body.brand-<brand>`) or in the brand's theme CSS.
+- The key/value option rows (Cabin and the others) only for the blocks the site's library has, each naming only those blocks.
+- spec.mjs EXTRA_OPTIONS stays as the global list.
+
+**Item 3, the site entries.** tools/library/sites.mjs has lh-swiss, lh-austrian, lh-brussels, lh-discover, lh-ita, lh-b2b, lh-cargo and lh-airdolomiti as lh-tap's:
+- DA site moved-permanently/<site>, /library/, sheets blocks.json;
+- content folder content-sites/<site>/content by default, pointed at the DA pull with `--content <dir>`;
+- the library in content-sites/<site>/content/library, the manifest in tools/library/sites/<site>/, the reports in tools/reports/<site>;
+- locales English first;
+- skipDirs drafts, library and media-da; data on lh-b2b; data and message-center on lh-cargo;
+- every entry names its brand (THEMES key).
+
+A site's library lists only the blocks its content uses, plus Spacer and Divider.
+
+**Item 4, the tests.** test/library-sites-so57.test.mjs, 8 tests, red first:
+- the video-only variant, and another first-row shape;
+- the eight site entries;
+- each site built from a small fixture tree: only its blocks with Spacer and Divider, no app entries, its theme's Style row, 0 markers in every document (order 55's markersIn);
+- lh-com with its app entries and its theme's Style row;
+- the key/value rows;
+- the Style choices per theme, the CSS check, and a theme that reads none (no row).
+
+Every build goes into temporary folders; the test refuses to start build-library without `--content` and `--library-dir`.
+
+### Final section (standing order 57)
+
+**Commits** (on main):
+- 6c210fea test(so57): red, the block library builder for all ten sites (the crash reproduced)
+- b8bd47c0 fix(library): Item 1, the extras per site, the site entries, site-styles.mjs
+- this section's commit (docs)
+
+**Tests:** the full suite (`node --test "test/**/*.test.{mjs,js}"`, on b8bd47c0's tree) 4,929 tests: 4,925 pass, 0 fail, 4 skipped (order 56's 4,921 and the 8 new); the library tests before them unchanged and green.
+
+**The Style choices per site.**
+- **Every site, 15 spacing and divider styles:** Space above M, L; Divider above; Space below M, L; Divider below; Space above M from 768, M on phones, L from 768; Space below M from 768, M on phones, L from 768; Divider above L from 768, M from 768, M on phones.
+- **Every site, these CSS-drawn and text styles:** Links side by side; Links side by side, stacked on phones; Links stacked; Headings two thirds; Small print; Parallax image; Narrow quote; Padded; Column view. The CSS-drawn ones come from unscoped styles.css rules.
+- **Wide text:** every site but lh-ita.
+- **Heading choices, by site:**
+
+| Site (theme) | Styles | Heading choices |
+| --- | --- | --- |
+| lh-com (lufthansa) | 31 | H1 compact, H2 large, H2 compact, H2 small, H3 large, H4 large |
+| lh-swiss (swiss) | 29 | H2 large, H2 compact, H3 large, H4 large |
+| lh-austrian (austrian) | 29 | H2 large, H2 compact, H3 large, H4 large |
+| lh-brussels (brussels) | 29 | H2 large, H2 compact, H3 large, H4 large |
+| lh-discover (discover) | 29 | H2 large, H2 compact, H3 large, H4 large |
+| lh-ita (ita) | 28, no Wide text | H2 large, H2 compact, H3 large, H4 large |
+| lh-b2b (b2b) | 31 | H1 compact, H2 large, H2 compact, H3 large, H3 compact, H4 large |
+| lh-cargo (cargo) | 29 | H2 large, H2 compact, H3 large, H4 large |
+| lh-airdolomiti (airdolomiti) | 29 | H2 large, H2 compact, H3 large, H4 large |
+| lh-tap (tap) | 29 | H2 large, H2 compact, H3 large, H4 large |
+
+Of the 32 labels: H2 small is lh-com's only, H1 compact lh-com's and lh-b2b's, H3 compact lh-b2b's only. Every site's Headings row is H2 large, H2 compact, H3 large.
+
+**Checks:**
+- Whole-repo `npm run lint` exit 0 before the push.
+- The changed .mjs files (build-library, sites, site-styles, the test) linted by name: clean.
+- No CSS changed.
+- Build on main: checked after this section's push (reported in the turn).
+
+**Left uncommitted:**
+- `.migration/project.json` (not mine);
+- the three local library files of order 55 (workspace content, not in git);
+- /tmp/so57 (the scratch builds).
+
+**For the migration session:** `node tools/library/build-library.mjs --site <site> --content <its DA pull>`, then `upload-library.mjs --site <site>`. upload-library.mjs reads the same sites.mjs through `--site`, so it takes the new entries too (not run here).
