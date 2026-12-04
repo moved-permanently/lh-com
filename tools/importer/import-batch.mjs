@@ -8,6 +8,9 @@
  *          [--url <url> ...] [--list <file>] [--force] [--export <dir>]
  * --export <dir>: the pages of an unpacked www export (serve-export.mjs --unpack --out <dir>)
  *   are the snapshots, before tools/importer/bd-snapshots (a URL in neither is skipped).
+ * The bundles collapse each document's markers as their last step (build-import-script.js); a document that still
+ * holds one (standing order 55, marker-guard.mjs) is named with its markers, counted "markers" in the progress (not
+ * ok), and the run exits 1.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +18,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 // eslint-disable-next-line import/extensions
 import { withRestoredNbsp } from './nbsp-guard.mjs';
+// eslint-disable-next-line import/extensions
+import { leftLine } from './marker-guard.mjs';
 import { bulkImporterScripts } from './bulk-importer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -74,11 +79,21 @@ groups.filter(([, list]) => list.length).forEach(([dir, list]) => {
 withRestoredNbsp(todo.map(plain), fs);
 
 let ok = 0;
+const marked = [];
 todo.forEach((u) => {
   const fresh = fs.existsSync(plain(u)) && fs.statSync(plain(u)).mtimeMs > Date.now() - 600000;
-  progress[u] = { template, status: fresh ? 'ok' : 'failed', at: new Date().toISOString() };
-  if (fresh) ok += 1;
+  const left = fresh ? leftLine(new URL(u).pathname.replace(/\/$/, ''), fs.readFileSync(plain(u), 'utf8')) : null;
+  if (left) marked.push(left);
+  let status = fresh ? 'ok' : 'failed';
+  if (left) status = 'markers';
+  progress[u] = { template, status, at: new Date().toISOString() };
+  if (status === 'ok') ok += 1;
 });
+if (marked.length) {
+  console.error(`${template}: ${marked.length} document(s) still hold style markers after the collapse, refused:`);
+  marked.forEach((l) => console.error(`  ${l}`));
+  process.exitCode = 1;
+}
 fs.writeFileSync(progressFile, `${JSON.stringify(progress, null, 1)}\n`);
 
 const counts = {};

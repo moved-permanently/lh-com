@@ -197,9 +197,15 @@ test('the hotel dates\' keys and the check-out following the check-in', async ()
   key(cin.shown, 'Enter');
   cin.shown.click();
   assert.equal(opened, 2);
-  cin.native.value = '2026-12-01';
+  // a check-in a month ahead (the fixed 2026-12-01 of before became a past date on 2 Dec 2026 and the check-out followed
+  // today instead); the night after it, as before
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const de = (s) => s.split('-').reverse().join('.');
+  const day = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 15));
+  const next = new Date(day.getTime() + 86400000);
+  cin.native.value = iso(day);
   cin.native.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert.equal(cin.shown.value, '01.12.2026');
-  assert.equal(cout.native.value, '2026-12-02', 'the night after, as before');
-  assert.equal(cout.shown.value, '02.12.2026');
+  assert.equal(cin.shown.value, de(iso(day)));
+  assert.equal(cout.native.value, iso(next), 'the night after, as before');
+  assert.equal(cout.shown.value, de(iso(next)));
 });
