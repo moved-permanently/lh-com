@@ -6432,3 +6432,110 @@ Figures in full Chrome (capture.js PARITY_CHROME=1, host-eval HOST_CHROME=1), ai
 - Every browser load refused airline hosts per request; the offline renders answered from 127.0.0.1 only.
 - Reads came from our hosts and DA (two GETs).
 - No upload, preview or publish by me, no da-upload.mjs. /de/en/overview-manage got no row.
+
+## Standing order 55 (2026-12-04, about 14:10 to 18:00 CET), with its final section
+
+Ben's one piece of work while the migration stays paused: nothing may write a style marker back into DA. Order 54 of 20 Nov stays closed. Code only: no upload, preview or publish, no da-upload.mjs against DA, no airline host. DA was read four times: one library document and three status checks (below). The order names `tools/reports/ema-lufthansa.md`; that file does not exist, so this section goes into this file, ema-lufthansa's report.
+
+**The check (tools/importer/marker-guard.mjs).** A marker is what marker-families.mjs `countMarkers` counts: every family and the app markers. The document's text is read with its tags taken out, so a marker split by markup counts too; attribute values are not text. Data placeholders such as `{origin}`, `{COUNT}`, `{lang}`, `{CABIN}` and `{1,3}` pass. `markerRefusal` names the document and its first three markers; `leftLine` gives marker-collapse-cli.mjs's `left` form, `<path>: a | b | c`.
+
+**Item 1, da-upload.mjs.** A document whose body (as it would go to DA, after the author edits and the slug links) holds a marker is refused before anything of it is done: no media upload, no source write, no preview, no state entry. The run names it with its first three markers, finishes the other documents, and exits 1 (also when stopped by SIGTERM). The same applies with `--sink`, `--dry-run` and `--force`; there is no override. The test-mode refusal (no run without `--dry-run` or `--sink` under the test runner) is unchanged.
+
+**Item 2, collapse-docs.mjs.** It returns `leftIn` (one `<path>: a | b | c` line per document still holding a marker after the collapse), prints it to stderr and sets exit code 1. So each of the 12 importers that call it (airdolomiti, austrian, b2b, brussels, cargo, discover, ita, sdui, swiss, swiss-magazine, swiss-market, swiss-sub) exits non-zero; none exits on its own after the collapse (tested). The document keeps the collapse's result, which has fewer markers than the import wrote; da-upload refuses it as it is. Two more import paths that do not go through collapse-docs got the same refusal:
+- tap-import.mjs (collapseTap);
+- import-batch.mjs, lh-com's bundle import: the bundles collapse inside the page. A document left marked is "markers" in import-progress.json, not ok.
+
+**Item 3, the delta tools.** 12 of the 13 are deleted with their tests, data rows and fixtures; lh-picker-apply is converted (table in the final section). The scan test found two more delta tools of the same kind that the order did not name, discover-parity-387 and related-articles-heading. Both are deleted on the same grounds. test/token-free-delta-tools-so55.test.mjs fails when any tools/importer/*.mjs outside the collapse, census and family modules has a string or template literal that writes a marker. Six importers may still write markers as the collapse's input in the same run: airdolomiti, austrian, b2b, cargo, sdui and tap. Each is named in the test with its reason and must import the collapse and its refusal. nbsp-guard.mjs (the bundles' empty-line helper, whose output is the importer's input) and test-form.mjs (the form block's offline test) are named as no document writers.
+
+**Item 4, the library.**
+- build-library.mjs does not write a block document with a marker in one of its entries, leaves it out of the index, names each such entry `<block> (<its H2>)` with its markers, and exits 1.
+- upload-library.mjs does not send such a document, nor read it back or preview it, and exits 1; with `--dry` the same.
+- For the tests: `--content-dir` / `--library-dir` (build) and `--library-dir` (upload) take a temporary folder. upload-library now refuses a run without `--dry` under the test runner, as da-upload does.
+
+**Item 5, the tests.**
+- Every run in test/marker-refusal-so55.test.mjs has a fake `curl` first on its PATH that only notes its arguments. The test asserts there was no write, no preview, and no request naming a refused document. A brand site's `--dry-run` reads DA's copy of a document it would send (the existing links-taken-back check); the fake answered that read.
+- Each refusal (da-upload, collapse-docs, build-library, upload-library) has a marked fixture and a placeholder-only fixture.
+- The library runs start only when the tool takes the temporary folders.
+
+**An incident of mine, local only.** The red run of the library tests (before the tools took `--content-dir`), plus one manual run of build-library, rebuilt the library from the workspace's own content. Before it failed, it rewrote 9 documents under `content/library/blocks/` in the workspace (not in git, nothing sent anywhere):
+- 6 of the 9 are byte for byte as at the last content sync;
+- `accordion-columns.plain.html` differed: restored from DA's copy (one GET), whose main content has exactly the sync's hash;
+- `app-divider`, `app-spacer` and `app-text.plain.html` are new: in neither the last sync nor DA. The deletion was declined, so they stay in the workspace.
+
+The tests now refuse to start a library tool that does not take the temporary folders.
+
+**Two date bombs fixed in passing (both fail on the base commit d0550173 too; the blocks are unchanged):**
+- test/flight-search-dates.test.mjs's hotel check-in was the fixed 2026-12-01, a past date since 2 Dec. It is now a month ahead.
+- test/notifications.test.mjs's "later" notification started 2026-12-01; the block's real clock has shown it since 1 Dec. It now starts 2099-12-01.
+
+### Final section (standing order 55)
+
+**Commits** (on main):
+- 45d50792 test(so55): red, Items 1 to 5 (16 of 18 failing before the fix)
+- 4b29e650 fix(import): Items 1, 2, 4, 5 (marker-guard.mjs, da-upload, collapse-docs, tap-import, build-library, upload-library)
+- 8163fabd fix(import): Item 3 (12 tools and the 2 of the same kind deleted with their tests, data rows and fixtures; lh-picker-apply converted)
+- 71499d73 test(so55): red, import-batch's refusal
+- 847f81a5 fix(import): import-batch refuses; flight-search-dates' date bomb
+- 6a1db738 test(notifications): notifications' date bomb
+- this section's commit (docs)
+
+**Tests:** the full suite (`node --test "test/**/*.test.{mjs,js}"`, on 6a1db738's tree) 4,916 tests: 4,912 pass, 0 fail, 4 skipped. The order's own: test/marker-refusal-so55 (13), test/marker-guard-so55 (3), test/token-free-delta-tools-so55 (5). With the tools, 19 test files were deleted whole and 10 mixed files lost their blocks for them (15 blocks cut; discover-cell-headings-so10 kept only its theme check).
+
+**The 13 tools:**
+
+| Tool | Deleted or converted | Why |
+| --- | --- | --- |
+| b2b-view-spacers-apply | deleted (data b2b-view-spacers-so5.json, discover-separators-so6.json; test b2b-view-spacers-so5, spacers-apply-bytes-so13, one block of discover-component-spacers-so6) | one-time delta of 11 Nov (B2B's small spacers before a view); the collapse drops every spacer of 31 px or less, so converted it would write nothing |
+| block-split-apply | deleted (tests block-split-so21, block-split-section-so25, fixture block-split/) | one-time delta of 14 Nov for documents imported before the columns-media parser kept the views apart (test/columns-media-kept-spacer-so21) |
+| carousel-marks-apply | deleted (test carousel-marks-apply-so16) | one-time delta of 13 Nov (a titled card view's column marks); its "there already" reads the marker |
+| cell-end-spacers-apply | deleted (test cell-end-spacers-so11, fixture) | one-time delta of 12 Nov (one imprint document) |
+| heading-size-marks-apply | deleted (data b2b-copytext-headings-so8, b2b-h1-heading-sizes-so12, b2b-h2-small-so8, b2b-second-h1-so7, discover-cell-headings-so10, discover-copytext-headings-so6, ita-column-view-headings-so10, ita-column-view-headings-so11 .json; tests b2b-copytext-headings-so8, b2b-h1-heading-sizes-so12, b2b-h2-small-so8, heading-size-marks-bytes-so12, ita-column-view-headings-so11, blocks of discover-copytext-headings-so6 and discover-cell-headings-so10) | its size markers were kept by keepSizes rules, gone since standing order 44: the collapse takes them to the theme, so it has no effect left |
+| ita-heading-marks-apply | deleted (data ita-heading-marks-591.json, test ita-heading-marks-apply-591) | the same: ITA's keepSizesIn is gone (order 44); one-time delta of 12 Nov |
+| lh-picker-apply | converted | writes no marker (its rows hold the placeholders {CABIN}, {COUNT}) and adds rows to flight-search blocks the parser writes since; its result now goes through collapseHtml(…, { force: true }) and the refusal before it writes into content/ (exit 1 when refused) |
+| one-element-view-apply | deleted (data discover-intro-views-so10.json, two blocks of discover-one-element-views-so10) | one-time delta of 12 Nov (Discover's additional-services); the theme's view rule stays tested |
+| paragraph-spacer-apply | deleted (data delta-so38-cargo-emergency-spacer, delta-so38-cargo-live-animals-dividers, delta-so38-cargo-smartuld-spacer, delta-so40-cargo-sustainable-choice-spacer, delta-so40-cargo-todoor-spacer, delta-so63-cargo-de-live-animals-dividers .json; test cargo-live-animals-note-so38, blocks of cargo-panel-empties-so38, cargo-recorded-rows-so40, delta-tools-so20) | one-time deltas of 13 to 17 Nov; the importers write www's empty lines since (test/empty-lines-so20) |
+| section-end-spacer-apply | deleted (test section-end-spacer-so18) | one-time delta of 13 Nov; the importer keeps the separator since (lufthansa-cleanup missingSeparatorMarkers) |
+| text-spacers-apply | deleted (data brussels-heading-spacers-so8.json, text-spacers-so5.json; blocks of text-spacers-so5, brussels-heading-spacers-so8, spacers-apply-bytes-so13) | one-time delta of 11 Nov; the Brussels list was withdrawn in order 44 and the collapse drops these spacers (31 px or less) |
+| title-view-apply | deleted (tests title-view-apply-so16, b2b-lhg-history-title-view-list-so16) | one-time delta of 13 Nov (one B2B document) |
+| view-spacer-apply | deleted (test view-spacer-so14, fixtures spacer-before-so14/) | one-time delta of 13 Nov; the importer keeps such a separator since |
+
+What they share:
+- Each deleted tool was a catch-up for documents imported before an importer change, as its own header says. Their rounds were done by 17 Nov, and DA's copies are token-free since (both live counts 0, order 54).
+- Their "there already" checks read markers. On a token-free copy, a run would add a second separator beside the carrier, so converting them would have needed new detection, with no row left to apply.
+- No module imported them.
+- Also deleted: discover-parity-387 (tests discover-parity-apply-387) and related-articles-heading (test related-articles-heading), the same kind. source-elements.mjs had no user left.
+- The reimport and delta lists in tools/reports stay as the record; their headers still name the deleted tools.
+
+**Files that write to DA or content/ that I found and did not gate, with the reason.** A read-only pass over all 151 tools that write files near a content folder found no other module with a literal that writes a marker. Gated:
+- the 14 import paths above;
+- build-library;
+- lh-picker-apply;
+- da-upload and upload-library at the DA end.
+
+Not gated:
+- **Media and asset uploads to DA (binary files, no document text):** aircore-images, airdolomiti-assets, austrian-dam, b2b-dam, brussels-dam, cargo-assets, dam-copy, discover-dam, ita-dam, swiss-dam. Their `--switch` link rewrites in content/ change only link targets.
+- **JSON sheets written to content/ and uploaded by the tool itself:** b2b-hotlines (`data/hotlines.json` and an image) and tap-airports (the airport sheets; it also posts to www.flytap.com, so it must not run under the airline-host ban). Sheet data holds no styled text.
+- **tools/channels/apply.sh:** writes the lh-flynet documents and /demo/channels to DA with curl. Its documents are fixed channel pages without markers. Not gated because it is a shell script outside the Node import path; it should send through da-upload if it is ever run again.
+- **tools/loc/slug-step.mjs:** moves DA documents. It is marked RETIRED and moves them as they are in DA, so it writes no new text.
+- **tools/markets/seed-markets.mjs:** writes a markets row into content/ documents, saves a DA version, and sends the documents through da-upload as a child process, so the Item 1 refusal applies at that step.
+- **fix-entity-text.mjs:** saves a DA version (no source write) before it rewrites entities in content/; the upload is da-upload's.
+- **Nav, footer and fragment builders writing into content/ or content-sites/<site>/content:** airdolomiti-nav, austrian-nav, b2b-nav, brussels-nav, cargo-nav, discover-footer, ita-nav, swiss-nav, swiss-market-nav, swiss-magazine-nav, swiss-sub-nav, tap-nav, build-owa-sheet, build-xf-docs, general-conditions-dialogs, stage-promotions, share-sections. They build from data; no marker literal. Not gated because they do not collapse, but whatever they write reaches DA only through da-upload, which refuses it.
+- **Rewriters of existing local documents:** add-fleet-metadata, add-post-handler, article-meta-sync, austrian-tabs-apply, head-metadata, llms-demo, own-links, postprocess-media, png-copies, site-postprocess, swiss-relink, swiss-search-pages, swiss-sub-dam, switch-dam-media, switch-dam-pdfs, cargo-contact-form, cargo-notifications, airdolomiti-paths, cargo-paths, graphql-import, tap-markets (collapseTap before it writes), tools/markets/neutral-docs, tools/markets/root-docs. They keep whatever text a document already has, a marker included; they add none. The gate for them is da-upload's refusal. brussels-share-image and description-fix write to a staging `--out` folder and upload through da-upload.
+- **build-search-index and build-article-index:** write query JSON under `--out` (print by default). build-search-index copies paragraph text, so a marked document's marker would reach its index. Not gated: it is no DA document, and a marked document cannot reach DA any more.
+- **The batch runners:** airdolomiti-batch, airdolomiti-sweep, austrian-batch, b2b-batch, brussels-batch, cargo-batch, ita-batch, swiss-batch. They run the gated importers and da-upload as child processes, so they inherit both refusals.
+- **Outside tools/importer:** the transformers and parsers (tools/importer/transformers, tools/importer/parsers, `.js`, bundled) write markers as the bundles' collapse input, and import-batch now refuses what is left. They fall outside the scan's `tools/importer/*.mjs`.
+
+**Checks:**
+- Whole-repo `npm run lint` exit 0 before the push. eslint 8's `eslint .` reads `.js` files only, so the changed `.mjs` files were linted by name: clean, apart from two findings that were there before (an unused `root` in upload-library, a file extension in import-batch's bulk-importer import).
+- No CSS changed, so stylelint had nothing to check.
+- The suite as above. A bare `node --test` from the root also collects tools/workers' tests and two tools/importer/test-*.mjs scripts. They fail the same on the base commit: the workers import `cloudflare:` modules and run under their own runtime; test-form and test-widgets are not node:test files.
+- Build on main: green on 6a1db738 (14:32 UTC); this section's push is checked the same way.
+
+**Left uncommitted, and why:**
+- `.migration/project.json`: not mine.
+- The scratch scans and patches in /tmp/so55 (outside git).
+- The three library files above, in the workspace content (not in git).
+
+**Hosts:**
+- DA: one GET of /library/blocks/accordion-columns and three GETs, status only, for the three new library files.
+- No upload, preview or publish, no da-upload.mjs against DA, no request to an airline host.
