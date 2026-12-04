@@ -69,6 +69,7 @@ import { fileURLToPath } from 'node:url';
 import { parseHTML } from 'linkedom';
 import { SITE_LANGUAGES } from '../../scripts/site-languages.js';
 import { collapseHtml } from './marker-collapse.mjs';
+import { leftLine } from './marker-guard.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const W = path.join(root, 'content-sites/lh-tap');
@@ -1404,6 +1405,12 @@ async function main() {
     if (dry) return null;
     // the collapse, the last step (collapseTap)
     const html = collapseTap(raw, doc);
+    // what the collapse leaves is refused (standing order 55): named, and the import exits non-zero
+    const left = leftLine(doc.startsWith('/') ? doc : `/${doc}`, html);
+    if (left) {
+      console.error(`tap-import: still holds style markers, refused: ${left}`);
+      process.exitCode = 1;
+    }
     const out = path.join(OUT, `${doc}.plain.html`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const before = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;

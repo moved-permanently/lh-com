@@ -39,6 +39,11 @@ const env = (extra = {}) => ({
   ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, SLUG_REPORT: path.join(tmp, 'unmapped.json'), ...extra,
 });
 const curlCalls = () => (fs.existsSync(curlLog) ? fs.readFileSync(curlLog, 'utf8').split('\n').filter(Boolean) : []);
+// no request writes (POST, PUT, DELETE: a source, a picture, a preview), none to a preview host, and none names a refused
+// document or its picture (a --dry-run of a brand site reads DA's copy of a document it would send: the fake answers that)
+const noRequestWrites = () => {
+  assert.deepEqual(curlCalls().filter((c) => /(^|\s)-X\s|-F\s|admin\.hlx\.page|aem\.page|\/gepaeck|bag\.png|teaser/.test(c)), []);
+};
 const node = (args, extra) => spawnSync('node', args, { cwd: root, encoding: 'utf8', env: env(extra) });
 
 // a marked document (four markers: the first three are named) and one with data placeholders only
@@ -63,7 +68,7 @@ test('Item 1: da-upload --sink: the marked document is not written, the placehol
   assert.deepEqual(Object.keys(state.docs), ['/at/de/online-check-in'], 'no state entry for the marked document');
   assert.deepEqual(Object.keys(state.media), [], 'no media upload for the marked document');
   assert.match(r.stdout, /da-upload: 1 uploaded, 0 previewed/);
-  assert.deepEqual(curlCalls(), []);
+  noRequestWrites();
 });
 
 test('Item 1: da-upload --dry-run shows what a real run would refuse, and exits 1 too', () => {
@@ -72,7 +77,7 @@ test('Item 1: da-upload --dry-run shows what a real run would refuse, and exits 
   assert.match(r.stdout, NAMED);
   assert.doesNotMatch(r.stdout, /would upload \/at\/de\/gepaeck|would upload \/media-da\/so55\/bag\.png/);
   assert.match(r.stdout, /would upload \/at\/de\/online-check-in/);
-  assert.deepEqual(curlCalls(), []);
+  noRequestWrites();
 });
 
 test('Item 1: placeholders only: the run exits 0', () => {
@@ -80,7 +85,7 @@ test('Item 1: placeholders only: the run exits 0', () => {
   const r = node(['tools/importer/da-upload.mjs', '--site', 'lh-austrian', '--content-dir', path.join(tmp, 'content'), '--list', path.join(tmp, 'list-clean.txt'), '--sink', path.join(tmp, 'sink-clean')]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.doesNotMatch(r.stdout, /refused/);
-  assert.deepEqual(curlCalls(), []);
+  noRequestWrites();
 });
 
 test('Item 1: no override flag; --force refuses the same', () => {
@@ -96,7 +101,7 @@ test('Item 5: under the test runner da-upload still refuses a run without --dry-
   const r = upload([]);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /test mode: da-upload runs only with --dry-run or --sink/);
-  assert.deepEqual(curlCalls(), []);
+  noRequestWrites();
 });
 
 // Item 2: collapse-docs and the importers. A child process stands for the importer: it calls collapseDocs as the
@@ -190,7 +195,7 @@ test('Item 4: upload-library --dry: the marked document is not sent, the placeho
   assert.match(r.stdout, /blocks\/teaser\.html: holds 1 style marker \(\{heading-small\}\), refused/);
   assert.doesNotMatch(r.stdout, /would upload \S*\/blocks\/teaser\.html/);
   assert.match(r.stdout, /would upload \S*\/blocks\/cards\.html/);
-  assert.deepEqual(curlCalls(), []);
+  noRequestWrites();
 });
 
 test('Item 4: upload-library --dry on placeholders only: exit 0; without --dry under the test runner: refused', () => {
@@ -200,5 +205,5 @@ test('Item 4: upload-library --dry on placeholders only: exit 0; without --dry u
   const real = uploadLib(path.join(tmp, 'lib-up-clean'));
   assert.equal(real.status, 2);
   assert.match(real.stderr, /test mode: upload-library runs only with --dry/);
-  assert.deepEqual(curlCalls(), []);
+  noRequestWrites();
 });

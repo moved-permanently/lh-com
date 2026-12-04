@@ -50,6 +50,11 @@
  *
  * Test mode (the test runner's NODE_TEST_CONTEXT, or DA_UPLOAD_TEST): refused without --dry-run or
  * --sink, before anything is read or sent (incident of 2026-11-09: a test reached the real uploader).
+ *
+ * No style marker reaches DA (standing order 55, marker-guard.mjs): a document whose body holds one (what
+ * marker-families.mjs countMarkers counts; data placeholders such as {origin} pass) is refused before anything of it is
+ * done: no media upload, no source write, no preview, no state entry. The run names it with its first three markers and
+ * exits 1 after the other documents; with --sink, --dry-run and --force the same. There is no override.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,6 +67,7 @@ import { linksTakenBack, withCanonicalLinks } from './own-links.mjs';
 import {
   slugMapOf, writeTarget, slugRefusal, holdAt, unmappedEntry,
 } from './slug-write.mjs';
+import { markerRefusal } from './marker-guard.mjs';
 
 const started = Date.now();
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -120,6 +126,8 @@ let uploaded = 0;
 let previewed = 0;
 let done = 0;
 const failures = [];
+// the documents refused for their style markers (exit 1 at the end)
+const markerRefused = [];
 const problem = (msg) => { failures.push(msg); console.log(`  ${msg}`); };
 
 // pages of mapped roots the slug map does not know, merged per path into the site's report
@@ -147,13 +155,14 @@ function finish(stop) {
   fs.rmSync(tmp, { recursive: true, force: true });
   const rest = paths.length - done;
   const stopped = stop ? `, stopped (${stop}) with ${rest} of ${paths.length} documents not done` : '';
-  console.log(`da-upload: ${uploaded} uploaded, ${previewed} previewed, ${failures.length} problems${stopped}`);
+  console.log(`da-upload: ${uploaded} uploaded, ${previewed} previewed, ${failures.length} problems${stopped}${markerRefused.length ? `, ${markerRefused.length} refused for style markers` : ''}`);
   failures.slice(0, 30).forEach((f) => console.log(`  ${f}`));
   if (failures.length > 30) console.log(`  ... ${failures.length - 30} more`);
+  if (markerRefused.length) process.exitCode = 1;
 }
 ['SIGTERM', 'SIGINT'].forEach((sig) => process.on(sig, () => {
   finish(sig);
-  process.exit(0);
+  process.exit(markerRefused.length ? 1 : 0);
 }));
 
 let stop = null;
@@ -199,6 +208,9 @@ for (const p of paths) {
   const linked = withCanonicalLinks(html, SLUGS);
   html = linked.doc;
   const slugKey = linked.links.length ? JSON.stringify(linked.links) : undefined;
+  // the body as it would go to DA holds a style marker: nothing of the document is done (standing order 55)
+  const refusedFor = markerRefusal(target === p ? p : `${target} (www ${p})`, html);
+  if (refusedFor) { markerRefused.push(refusedFor); problem(refusedFor); continue; }
   const fresh = known && known.uploaded && known.mtime === stat.mtimeMs && known.edits === editKey && known.slugs === slugKey;
   // local images → uploaded once to DA, referenced from content.da.live
   const media = [...new Set([...html.matchAll(/["(](\/media-da\/[^"')\s]+)/g)].map((m) => m[1]))];

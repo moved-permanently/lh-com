@@ -29,7 +29,14 @@
  * --site lh-tap: TAP Air Portugal's library from lh-tap's content instead (tools/library/sites.mjs:
  * its folder, manifest and descriptions; blocks.json only).
  *
- * Usage: node tools/library/build-library.mjs [--site lh-tap]
+ * No style marker goes into the library (standing order 55, tools/importer/marker-guard.mjs): a block document
+ * whose text holds one (what marker-families.mjs countMarkers counts; data placeholders pass) is not written and
+ * not in the index; the run names each such entry (<block> (<its H2>)) with its first three markers and exits 1.
+ *
+ * --content-dir <dir> --library-dir <dir>: another content tree and library folder (the library's manifest
+ * then <library-dir>/library-variants.json): a test's temporary folders, the site's own left alone.
+ *
+ * Usage: node tools/library/build-library.mjs [--site lh-tap] [--content-dir <dir> --library-dir <dir>]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,10 +46,15 @@ import {
 } from './structure.mjs';
 import { OPTION_NOTES, EXTRA_ENTRIES, EXTRA_OPTIONS } from './spec.mjs';
 import { siteConfig, siteArg, specFor } from './sites.mjs';
+import { markerRefusal } from '../importer/marker-guard.mjs';
 
 const SITE = siteConfig(siteArg());
-const CONTENT = SITE.content;
-const LIBRARY = SITE.library;
+const argv = process.argv.slice(2);
+const dirOpt = (n) => (argv.includes(n) ? path.resolve(argv[argv.indexOf(n) + 1]) : null);
+const CONTENT = dirOpt('--content-dir') || SITE.content;
+const LIBRARY = dirOpt('--library-dir') || SITE.library;
+if (dirOpt('--library-dir')) SITE.manifest = path.join(LIBRARY, 'library-variants.json');
+fs.mkdirSync(path.join(LIBRARY, 'blocks'), { recursive: true });
 const OUT = path.join(LIBRARY, 'blocks');
 const ORG_SITE = SITE.org;
 const SKIP_DIRS = SITE.skipDirs;
@@ -278,6 +290,8 @@ const byBlock = new Map();
 const index = [];
 const manifest = {};
 const missingSpec = [];
+// the entries refused for their style markers
+const refused = [];
 [...byBlock.keys()].sort().forEach((name) => {
   const spec = specFor(SITE.name, name);
   if (!spec.description) missingSpec.push(name);
@@ -330,6 +344,12 @@ const missingSpec = [];
       });
     });
   });
+  // a block document with a style marker in one of its entries: not written, not in the index (standing order 55)
+  const marked = sections.map((s) => markerRefusal(`${name} (${(s.match(/^<div><h2>([\s\S]*?)<\/h2>/) || [])[1] || name})`, s)).filter(Boolean);
+  if (marked.length) {
+    refused.push(...marked);
+    return;
+  }
   fs.writeFileSync(path.join(OUT, `${name}.plain.html`), sections.join(''));
   index.push({ name: spec.title || title(name.replace(/-/g, ' ')), path: `https://content.da.live/${ORG_SITE}/library/blocks/${name}` });
 });
@@ -359,4 +379,9 @@ const ema = {
 if (SITE.sheets.includes('ema-library.json')) fs.writeFileSync(path.join(LIBRARY, 'ema-library.json'), `${JSON.stringify(ema, null, 2)}\n`);
 fs.mkdirSync(path.dirname(SITE.manifest), { recursive: true });
 fs.writeFileSync(SITE.manifest, `${JSON.stringify(manifest, null, 1)}\n`);
+if (refused.length) {
+  console.error(`build-library (${SITE.name}): ${refused.length} entr${refused.length === 1 ? 'y' : 'ies'} with style markers, not written:`);
+  refused.forEach((r) => console.error(`  ${r}`));
+  process.exitCode = 1;
+}
 console.log(`build-library (${SITE.name}): ${byBlock.size} block documents, ${Object.keys(manifest).length} variants (incl. content variants), editor ${editor.length}, options ${siteOptions.length}${missingSpec.length ? `; no spec: ${missingSpec.join(', ')}` : ''}`);
