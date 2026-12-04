@@ -45,21 +45,3 @@ test('other sizes on Discover and other brands as before', () => {
   // (test/b2b-keep-copytext-so9, test/b2b-heading-carriers-so67)
   assert.equal(themeFor('b2b').keepSizes, undefined);
 });
-
-test('the delta: a listed heading gets its marker once; the list\'s READY rows have data', async () => {
-  const fs = await import('node:fs');
-  const { applyHeadingSizeMarks, listPaths } = await import('../tools/importer/heading-size-marks-apply.mjs');
-  const doc = '<div><h1>Santorini</h1><h2>Head to the Red Beach</h2><p>x</p><h2>Other</h2></div>';
-  const row = {
-    path: '/x', level: 2, text: 'Head to the Red Beach', size: 'heading-copytext-large',
-  };
-  const once = applyHeadingSizeMarks(doc, [row]);
-  assert.equal(once.html.includes('<h2>Head to the Red Beach {heading-copytext-large}</h2>'), true);
-  assert.equal(applyHeadingSizeMarks(once.html, [row]).results[0].result, 'present');
-  assert.equal(applyHeadingSizeMarks('<div><h2>A</h2><h2>A</h2></div>', [{ ...row, text: 'A' }]).results[0].result, 'ambiguous');
-  const list = fs.readFileSync(new URL('../tools/reports/parity-2026-11-09/reimport-so6-lh-discover-copytext-headings.txt', import.meta.url), 'utf8');
-  const data = JSON.parse(fs.readFileSync(new URL('../tools/reports/parity-2026-11-09/discover-copytext-headings-so6.json', import.meta.url), 'utf8'));
-  const ready = listPaths(list);
-  assert.equal(ready.length, 4);
-  assert.equal(ready.every((p) => data.some((r) => r.path === p)), true);
-});

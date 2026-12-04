@@ -1,4 +1,4 @@
-/* eslint-disable no-console, import/extensions, import/prefer-default-export -- tooling */
+/* eslint-disable no-console, max-len, import/extensions, import/no-extraneous-dependencies -- tooling; linkedom is a dev dependency */
 /**
  * Adds lufthansa.com's passengers and cabin picker rows (parsers/flight-search-picker.js, the
  * rows the flight-search parser writes on later imports) to documents imported before: in each
@@ -9,12 +9,19 @@
  * The group booking link: the root's group travel page (www's groupBookingsUrl on every root,
  * /content/lh/markets/<cc>/<ll>/book-and-manage/group-travel).
  *
+ * No style marker is written (standing order 55): the rows hold data placeholders only ({CABIN}, {COUNT}), and the
+ * document as it would be written goes through the collapse (marker-collapse.mjs, forced, as a site's pass) and then
+ * marker-guard.mjs's refusal; a document that still holds a marker is not written, the run names it and exits 1.
+ *
  * Usage: node tools/importer/lh-picker-apply.mjs --list <paths> [--dry-run]
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseHTML } from 'linkedom';
 import { pickerRows } from './parsers/flight-search-picker.js';
+import { collapseHtml } from './marker-collapse.mjs';
+import { markerRefusal } from './marker-guard.mjs';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
@@ -81,21 +88,38 @@ export function applyPicker(html, docPath) {
   return points.reduce((out, i) => `${out.slice(0, i)}${inserts[i]}${out.slice(i)}`, html);
 }
 
+/**
+ * The document as this tool writes it: the picker rows (applyPicker), then the collapse (forced); refused when a
+ * style marker is left. Returns { html, refusal } (refusal null, or the message naming the path and its markers).
+ * @param {string} html the document (.plain.html)
+ * @param {string} docPath its path
+ */
+export function pickerDocument(html, docPath) {
+  const withRows = applyPicker(html, docPath);
+  const out = collapseHtml(withRows, {
+    path: docPath, brand: 'lufthansa', parse: parseHTML, force: true,
+  }).html;
+  return { html: out, refusal: markerRefusal(docPath, out) };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const argv = process.argv.slice(2);
   const list = argv[argv.indexOf('--list') + 1];
   const dry = argv.includes('--dry-run');
   let changed = 0;
+  let refused = 0;
   fs.readFileSync(path.resolve(root, list), 'utf8').split('\n').map((l) => l.trim()).filter(Boolean)
     .forEach((p) => {
       const file = path.join(root, 'content', `${p}.plain.html`);
       const html = fs.readFileSync(file, 'utf8');
-      const out = applyPicker(html, p);
+      const { html: out, refusal } = pickerDocument(html, p);
+      if (refusal) { refused += 1; console.log(refusal); return; }
       if (out === html) { console.log(`unchanged ${p}`); return; }
       changed += 1;
       if (!dry) fs.writeFileSync(file, out);
       console.log(`${dry ? 'would change' : 'changed'} ${p}`);
     });
-  console.log(`${changed} documents ${dry ? 'would change' : 'changed'}`);
+  console.log(`${changed} documents ${dry ? 'would change' : 'changed'}${refused ? `, ${refused} refused for style markers` : ''}`);
+  if (refused) process.exitCode = 1;
 }

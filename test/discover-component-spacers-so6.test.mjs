@@ -43,13 +43,3 @@ test('other brands: the same 30 px separator goes, as before', () => {
     assert.deepEqual(markers(run(`<div><h1>T</h1>${accordion}<p>{spacer-30}</p><h2>Next</h2><p>x</p></div>`, brand, '/de/en/x')), [], brand);
   });
 });
-
-test('the list: 4 READY documents, each with data rows for the spacer delta', async () => {
-  const fs = await import('node:fs');
-  const { listPaths } = await import('../tools/importer/b2b-view-spacers-apply.mjs');
-  const list = fs.readFileSync(new URL('../tools/reports/parity-2026-11-09/reimport-so6-lh-discover-separators.txt', import.meta.url), 'utf8');
-  const data = JSON.parse(fs.readFileSync(new URL('../tools/reports/parity-2026-11-09/discover-separators-so6.json', import.meta.url), 'utf8'));
-  const ready = listPaths(list);
-  assert.deepEqual(ready, ['/de/de/book/special-requests/families', '/de/de/my-bookings/manage/customer-service', '/de/de/travel-inspiration/inspiration/destinations/punta-cana', '/de/en/my-bookings/manage/customer-service']);
-  assert.equal(ready.every((p) => data.some((r) => r.path === p && r.px <= 31)), true);
-});

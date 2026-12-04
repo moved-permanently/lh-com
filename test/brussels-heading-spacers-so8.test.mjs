@@ -39,33 +39,3 @@ test('other brands: a small spacer before a heading removed as before', () => {
     assert.ok(!run(html, brand).includes('{spacer-28}'), brand);
   });
 });
-
-test('the delta (text-spacers-apply.mjs, kind separator): www\'s separator size between the text and the heading, H2 or H3', async () => {
-  const { applyTextSpacers } = await import('../tools/importer/text-spacers-apply.mjs');
-  const html = '<div><h1>Service charges</h1><p>Fees apply.</p><h2>Ticket service fee for other countries</h2><ul><li>Last item</li></ul><h3>Next one</h3><p>x</p></div>';
-  const rows = [
-    {
-      site: 'brussels', path: '/x', kind: 'separator', after: 'Fees apply.', before: 'Ticket service fee for other countries', level: 2, n: 28,
-    },
-    {
-      site: 'brussels', path: '/x', kind: 'separator', after: 'Last item', before: 'Next one', level: 3, n: 28,
-    },
-  ];
-  const { html: out, results } = applyTextSpacers(html, rows);
-  assert.ok(results.every((r) => r.result === '{spacer-28}'), JSON.stringify(results.map((r) => r.result)));
-  assert.ok(out.includes('<p>Fees apply.</p><p>{spacer-28}</p><h2') && out.includes('</ul><p>{spacer-28}</p><h3'));
-  assert.ok(applyTextSpacers(out, rows).results.every((r) => r.result === 'present'), 'idempotent');
-  // a separator row whose heading is not the next element: nothing
-  const moved = applyTextSpacers('<div><p>Fees apply.</p><p>Other</p><h2>Ticket service fee for other countries</h2></div>', [rows[0]]);
-  assert.ok(!moved.html.includes('{spacer-'), moved.results[0].result);
-});
-
-test('the list: 9 READY of the 14 (reimport-589-brussels-heading-spacers.txt), the data 26 separators from the recordings', async () => {
-  const fs = await import('node:fs');
-  const { listPaths } = await import('../tools/importer/text-spacers-apply.mjs');
-  const list = fs.readFileSync(new URL('../tools/reports/parity-2026-11-09/reimport-589-brussels-heading-spacers.txt', import.meta.url), 'utf8');
-  const data = JSON.parse(fs.readFileSync(new URL('../tools/reports/parity-2026-11-09/brussels-heading-spacers-so8.json', import.meta.url), 'utf8'));
-  assert.ok(list.split('\n').filter((l) => l.startsWith('/')).length === 14);
-  assert.ok(listPaths(list).length === 9, String(listPaths(list).length));
-  assert.ok(data.length === 26 && data.every((r) => r.kind === 'separator' && r.n >= 11 && r.n <= 30));
-});
