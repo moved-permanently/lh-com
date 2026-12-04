@@ -6539,3 +6539,42 @@ Not gated:
 **Hosts:**
 - DA: one GET of /library/blocks/accordion-columns and three GETs, status only, for the three new library files.
 - No upload, preview or publish, no da-upload.mjs against DA, no request to an airline host.
+
+## Standing order 56 (2026-12-04, about 15:40 to 18:00 CET), with its final section
+
+A follow-up to order 55, code only, lh-com. No upload, preview or publish, no da-upload.mjs against DA, no airline host, no DA request.
+
+**The false positive.** lh-com DA `/data/lufthansa-group/ancillary/tmc/catalog/petsincabin` has six paragraphs whose whole text is the URL `https://www.lufthansa.com/artifacts/baggage-upgrades/baggage-booking/{locale}?product=animal`. countMarkers counted that `{locale}` (family nav-role), so since order 55 da-upload.mjs and the importers would have refused the document, and the census counted it.
+
+**Item 1, the rule, applied once.**
+- tools/importer/marker-families.mjs `inUrl` decides; `markerGroups` (the one reading) leaves such groups out.
+- countMarkers (the census), stripMarkers and marker-guard.mjs markersIn/hasMarker (da-upload, collapse-docs, the library tools) take it from there.
+- collapse-loss-check.mjs leftIn, the collapse report's `left`, now uses `hasLeftMarker` (LEFT_MARKER with the same rule), so the census, the collapse report and the refusal agree.
+- marker-guard's textOf now reads a block element's tags as a line break. Otherwise `<p>/de/en/x</p><p>{spacer-40}</p>` would join into one URL-like run and hide a real spacer.
+- No family changed.
+
+**Item 2, the tests (red first).** test/marker-url-placeholders-so56.test.mjs; 4 of 5 failed before the fix.
+- The petsincabin document: 0 markers in the census reading, the refusal and the collapse report, and it passes da-upload `--sink` (written, nothing refused, no request: a fake curl first on the PATH).
+- `/{locale}/` and `https://x/{lang}/{locale}`: 0.
+- `See /de/en/page {heading-small}`: 1.
+- `{locale}` alone in a paragraph: 1 (nav-role, as before).
+- A URL paragraph before a marker paragraph or list item: both markers count.
+
+### Final section (standing order 56)
+
+**Commits** (on main):
+- bb33543a test(so56): red, a brace group inside a URL is no marker
+- 46cfd12e fix(markers): the rule in marker-families.mjs, taken by marker-guard and collapse-loss-check
+- this section's commit (docs)
+
+**Tests:** the full suite (`node --test "test/**/*.test.{mjs,js}"`, on 46cfd12e's tree) 4,921 tests: 4,917 pass, 0 fail, 4 skipped (order 55's 4,916 and the 5 new); order 55's marker tests unchanged and green.
+
+**The rule:** a brace group is no marker when the run of text around it without whitespace contains `://` or starts with `/` (it is part of a URL, the URL's data placeholder), so `…/baggage-booking/{locale}?product=animal` counts 0 while `text {heading-small}` and `{locale}` alone still count.
+
+**Checks:**
+- Whole-repo `npm run lint` exit 0 before the push.
+- The changed .mjs files linted by name: clean.
+- No CSS changed.
+- Build on main: checked after this section's push (reported in the turn).
+
+**Left uncommitted:** `.migration/project.json` (not mine); the three local library files of order 55 (workspace content, not in git); the scratch files in /tmp/so56.
