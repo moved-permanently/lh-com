@@ -33,10 +33,17 @@
  * whose text holds one (what marker-families.mjs countMarkers counts; data placeholders pass) is not written and
  * not in the index; the run names each such entry (<block> (<its H2>)) with its first three markers and exits 1.
  *
- * --content-dir <dir> --library-dir <dir>: another content tree and library folder (the library's manifest
- * then <library-dir>/library-variants.json): a test's temporary folders, the site's own left alone.
+ * --content <dir> (or --content-dir) --library-dir <dir>: another content tree and library folder (the library's
+ * manifest then <library-dir>/library-variants.json): the migration session's pull of a site's DA content, or a test's
+ * temporary folders, the site's own left alone.
  *
- * Usage: node tools/library/build-library.mjs [--site lh-tap] [--content-dir <dir> --library-dir <dir>]
+ * Every site (standing order 57; tools/library/sites.mjs: lh-com, lh-tap and the brand sites): the blocks its content
+ * uses, Spacer and Divider (spec.mjs EXTRA_ENTRIES; the app entries and Nav tools lh-com's only), the Section Metadata
+ * Style row and the page's Headings row with only what the site's theme reads (tools/library/site-styles.mjs; none: no
+ * row), the key/value option rows only for the site's blocks. A variant gets an entry from its best sample; one without
+ * any sample is skipped and named in the run's output (Article Header (mobile-video): every use video-first).
+ *
+ * Usage: node tools/library/build-library.mjs [--site lh-tap] [--content <dir>] [--library-dir <dir>]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,14 +51,19 @@ import {
   parse, describeBlockDiv, rowShape, normalizeCell, contentFields, fieldType, rowCovers, blockCovers,
   chooseModels, rowFits, rowIsModel, describeModel, configKeys,
 } from './structure.mjs';
-import { OPTION_NOTES, EXTRA_ENTRIES, EXTRA_OPTIONS } from './spec.mjs';
+import { OPTION_NOTES, EXTRA_ENTRIES } from './spec.mjs';
+import { styleOptionRow, headingsOptionRow } from './site-styles.mjs';
 import { siteConfig, siteArg, specFor } from './sites.mjs';
 import { markerRefusal } from '../importer/marker-guard.mjs';
 
 const SITE = siteConfig(siteArg());
 const argv = process.argv.slice(2);
 const dirOpt = (n) => (argv.includes(n) ? path.resolve(argv[argv.indexOf(n) + 1]) : null);
-const CONTENT = dirOpt('--content-dir') || SITE.content;
+const CONTENT = dirOpt('--content') || dirOpt('--content-dir') || SITE.content;
+if (!fs.existsSync(CONTENT)) {
+  console.error(`build-library (${SITE.name}): no content folder ${CONTENT} (--content <dir>: the site's DA content)`);
+  process.exit(2);
+}
 const LIBRARY = dirOpt('--library-dir') || SITE.library;
 if (dirOpt('--library-dir')) SITE.manifest = path.join(LIBRARY, 'library-variants.json');
 fs.mkdirSync(path.join(LIBRARY, 'blocks'), { recursive: true });
@@ -101,22 +113,22 @@ walk(CONTENT).forEach((file) => {
   });
 });
 
-// blocks no page uses yet (spec.mjs EXTRA_ENTRIES: token-free styling's purpose blocks), lh-com only
-if (SITE.name === 'lh-com') {
-  EXTRA_ENTRIES.forEach(({ block: name, opts, html }) => {
-    const key = opts.length ? `${name} (${opts.join(', ')})` : name;
-    if (variants.has(key)) return;
-    const block = parse(`<main><div>${html}</div></main>`).querySelector('main > div > div');
-    variants.set(key, {
-      key,
-      name,
-      opts,
-      uses: [{
-        page: '/library/blocks', block, firstOnPage: true, d: describeBlockDiv(block),
-      }],
-    });
+// blocks no page uses yet (spec.mjs EXTRA_ENTRIES: token-free styling's purpose blocks): Spacer and Divider on every
+// site, the app entries and Nav tools on lh-com only (only lh-com has app views and that nav)
+const LH_COM_ONLY = /^(app-|nav-tools$)/;
+EXTRA_ENTRIES.filter((e) => SITE.name === 'lh-com' || !LH_COM_ONLY.test(e.block)).forEach(({ block: name, opts, html }) => {
+  const key = opts.length ? `${name} (${opts.join(', ')})` : name;
+  if (variants.has(key)) return;
+  const block = parse(`<main><div>${html}</div></main>`).querySelector('main > div > div');
+  variants.set(key, {
+    key,
+    name,
+    opts,
+    uses: [{
+      page: '/library/blocks', block, firstOnPage: true, d: describeBlockDiv(block),
+    }],
   });
-}
+});
 
 const fieldTotal = (rows) => rows.reduce((a, r) => a + r.cells.reduce((b, c) => b + c.fields.length, 0), 0);
 
@@ -292,12 +304,18 @@ const manifest = {};
 const missingSpec = [];
 // the entries refused for their style markers
 const refused = [];
+// the variants without a sample (skipped, named in the run's output)
+const skipped = [];
 [...byBlock.keys()].sort().forEach((name) => {
   const spec = specFor(SITE.name, name);
   if (!spec.description) missingSpec.push(name);
   const list = byBlock.get(name).sort((a, b) => (a.opts.length - b.opts.length) || b.uses.length - a.uses.length || a.key.localeCompare(b.key));
   const sections = [];
   const addVariant = (v, sample, heading, extra = {}) => {
+    if (!sample || !sample.block) {
+      skipped.push(`${v.key}${heading ? ` [${heading}]` : ''}: no sample`);
+      return;
+    }
     const opts = v.opts.map((o) => OPTION_NOTES[o] || o);
     const description = `${spec.description || title(name.replace(/-/g, ' '))}${opts.length ? ` (${opts.join(', ')})` : ''}.${extra.note ? ` ${extra.note}` : ''}`;
     const fields = fieldRows(sample.block, spec);
@@ -318,8 +336,15 @@ const refused = [];
       const plain = v.uses.filter((u) => u.firstOnPage && rowShape(u.d.rows[0]) === 'i');
       const video = v.uses.filter((u) => u.firstOnPage && rowShape(u.d.rows[0]) === 'it');
       const best = (us) => [...us].sort((a, b) => localeRank(a.page) - localeRank(b.page) || a.page.localeCompare(b.page))[0];
-      addVariant({ ...v, uses: plain }, best(plain));
-      if (video.length) addVariant({ ...v, uses: video }, best(video.filter((u) => / \{mobile\}/.test(u.block.innerHTML))) || best(video), 'Article header with video');
+      // the variant's entry from its best sample: a picture-first one, else a video-first one (Article Header
+      // (mobile-video): every use video-first), else any of its first uses on a page; then the video entry beside a
+      // picture-first one
+      const first = v.uses.filter((u) => u.firstOnPage);
+      if (plain.length) {
+        addVariant({ ...v, uses: plain }, best(plain));
+        if (video.length) addVariant({ ...v, uses: video }, best(video), 'Article header with video');
+      } else if (video.length) addVariant({ ...v, uses: video }, best(video));
+      else addVariant({ ...v, uses: first }, best(first));
       return;
     }
     // one entry per structure the pages use (the first: the one the most blocks resolve against;
@@ -362,9 +387,13 @@ const options = [
   { blocks: 'car-rental', key: 'Partner ID', values: 'SIXT=105.14|Hertz=105.13|Europcar=105.12|Rental car offers=105.11' },
   { blocks: 'destination-offer', key: 'Content languages', values: 'English=en|German=de' },
 ];
-const siteOptions = [...options.filter((o) => o.blocks.split(', ').some((b) => byBlock.has(b))),
-  // every page has sections and metadata: their friendly choices (spec.mjs EXTRA_OPTIONS)
-  ...(SITE.name === 'lh-com' ? EXTRA_OPTIONS : [])];
+// the key/value rows of the site's blocks, naming only those; every page has sections and metadata: their friendly
+// choices, only what the site's theme reads (site-styles.mjs; none: no row)
+const siteOptions = [
+  ...options.map((o) => ({ ...o, blocks: o.blocks.split(', ').filter((b) => byBlock.has(b)).join(', ') })).filter((o) => o.blocks),
+  styleOptionRow(SITE.brand),
+  headingsOptionRow(SITE.brand),
+].filter(Boolean);
 const sheet = (data) => ({
   total: data.length, limit: data.length, offset: 0, data, ':colWidths': [],
 });
@@ -379,6 +408,10 @@ const ema = {
 if (SITE.sheets.includes('ema-library.json')) fs.writeFileSync(path.join(LIBRARY, 'ema-library.json'), `${JSON.stringify(ema, null, 2)}\n`);
 fs.mkdirSync(path.dirname(SITE.manifest), { recursive: true });
 fs.writeFileSync(SITE.manifest, `${JSON.stringify(manifest, null, 1)}\n`);
+if (skipped.length) {
+  console.log(`build-library (${SITE.name}): ${skipped.length} variant(s) without a sample, skipped:`);
+  skipped.forEach((x) => console.log(`  ${x}`));
+}
 if (refused.length) {
   console.error(`build-library (${SITE.name}): ${refused.length} entr${refused.length === 1 ? 'y' : 'ies'} with style markers, not written:`);
   refused.forEach((r) => console.error(`  ${r}`));

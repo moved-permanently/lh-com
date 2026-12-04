@@ -1,3 +1,4 @@
+/* eslint-disable max-len, import/extensions -- dev tooling */
 /**
  * The block library per site: where its content and library live, its manifest and reports, its
  * DA source and preview, the locales its samples come from first, what it leaves out, and its
@@ -8,6 +9,12 @@
  * - lh-tap: TAP Air Portugal's library from lh-tap's own content (content-sites/lh-tap/content,
  *   tools/importer/tap-import.mjs), its documents in content-sites/lh-tap/content/library, DA
  *   moved-permanently/lh-tap /library/, blocks.json only, reports in tools/reports/lh-tap.
+ * - lh-swiss, lh-austrian, lh-brussels, lh-discover, lh-ita, lh-b2b, lh-cargo, lh-airdolomiti (standing order 57):
+ *   as lh-tap, each from content-sites/<site>/content by default; the migration session points build-library.mjs at
+ *   its pull of the site's DA content with --content <dir>. Their libraries list only the blocks that content uses
+ *   (and Spacer and Divider, build-library.mjs).
+ * brand: the site's THEMES key (scripts/style-markers.js), whose section styles its Style choices offer
+ * (tools/library/site-styles.mjs).
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,9 +35,26 @@ const TAP_SPEC = {
   },
 };
 
+/** A brand site's entry (as lh-tap's): content-sites/<site>/content, its library inside it, blocks.json only. */
+const brandSite = (site, brand, locales, skip = []) => ({
+  org: `moved-permanently/${site}`,
+  brand,
+  content: `content-sites/${site}/content`,
+  library: `content-sites/${site}/content/library`,
+  manifest: `tools/library/sites/${site}/library-variants.json`,
+  reports: `tools/reports/${site}`,
+  sheets: ['blocks.json'],
+  locales,
+  // drafts, the library itself and media, and the site's own data documents (form and Message Center documents)
+  skipDirs: new RegExp(`^(${['drafts', 'library', 'media-da', ...skip].join('|')})(/|$)`),
+  skipPages: [],
+  spec: {},
+});
+
 const SITES = {
   'lh-com': {
     org: 'moved-permanently/lh-com',
+    brand: 'lufthansa',
     content: 'content',
     library: 'content/library',
     manifest: 'tools/library/library-variants.json',
@@ -47,6 +71,7 @@ const SITES = {
   },
   'lh-tap': {
     org: 'moved-permanently/lh-tap',
+    brand: 'tap',
     content: 'content-sites/lh-tap/content',
     library: 'content-sites/lh-tap/content/library',
     manifest: 'tools/library/sites/lh-tap/library-variants.json',
@@ -57,11 +82,19 @@ const SITES = {
     skipPages: [],
     spec: TAP_SPEC,
   },
+  'lh-swiss': brandSite('lh-swiss', 'swiss', ['/ch/en/', '/ch/de/', '/ch/fr/', '/ch/it/']),
+  'lh-austrian': brandSite('lh-austrian', 'austrian', ['/at/en/', '/at/de/']),
+  'lh-brussels': brandSite('lh-brussels', 'brussels', ['/be/en/', '/be/fr/', '/be/nl/']),
+  'lh-discover': brandSite('lh-discover', 'discover', ['/de/en/', '/de/de/']),
+  'lh-ita': brandSite('lh-ita', 'ita', ['/it/en/', '/it/it/']),
+  'lh-b2b': brandSite('lh-b2b', 'b2b', ['/de/en/', '/de/de/', '/xx/en/', '/xx/de/'], ['data']),
+  'lh-cargo': brandSite('lh-cargo', 'cargo', ['/en/', '/de/'], ['data', 'message-center']),
+  'lh-airdolomiti': brandSite('lh-airdolomiti', 'airdolomiti', ['/en/', '/de/', '/']),
 };
 
 /**
  * A site's library settings, paths absolute.
- * @param {string} [name] lh-com (default) or lh-tap
+ * @param {string} [name] lh-com (default), lh-tap or one of the brand sites above
  */
 export function siteConfig(name = 'lh-com') {
   const s = SITES[name];
@@ -69,6 +102,7 @@ export function siteConfig(name = 'lh-com') {
   return {
     name,
     org: s.org,
+    brand: s.brand,
     content: path.join(root, s.content),
     library: path.join(root, s.library),
     manifest: path.join(root, s.manifest),
