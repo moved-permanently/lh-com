@@ -207,3 +207,13 @@ test('Item 4: upload-library --dry on placeholders only: exit 0; without --dry u
   assert.match(real.stderr, /test mode: upload-library runs only with --dry/);
   noRequestWrites();
 });
+
+// the bundle import of lh-com (import-batch.mjs runs the bulk importer, whose bundles collapse in the page): what is left is
+// refused after the run (a source check: the bulk importer is the migration tooling's, not this repository's)
+test('import-batch: every written document read for what the bundles\' collapse left; such a page is not ok and the run exits 1', () => {
+  const code = fs.readFileSync(path.join(root, 'tools/importer/import-batch.mjs'), 'utf8');
+  assert.match(code, /import \{ leftLine \} from '\.\/marker-guard\.mjs';/);
+  assert.match(code, /leftLine\(new URL\(u\)\.pathname[^\n]*fs\.readFileSync\(plain\(u\), 'utf8'\)\)/);
+  assert.match(code, /if \(left\) status = 'markers';/);
+  assert.match(code, /if \(marked\.length\) \{[\s\S]*?process\.exitCode = 1;/);
+});
