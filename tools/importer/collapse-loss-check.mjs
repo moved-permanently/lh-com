@@ -11,7 +11,7 @@
  * - blocks: their names in order, the purpose blocks, Metadata and Section Metadata aside;
  * - headings: their number per level (the collapse never changes a level), and one H1 where there was one
  *   (the report lists the documents that had several before: notes, not failures);
- * - markers: none left (LEFT_MARKER).
+ * - markers: none left (LEFT_MARKER; a URL's placeholder such as .../{locale}?product=animal aside, standing order 56).
  * Reads local files only.
  *
  * Usage: node tools/importer/collapse-loss-check.mjs --before <dir> --after <dir> [--list paths.txt] [--out report.json]
@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHTML } from 'linkedom';
-import { LEFT_MARKER, stripMarkers } from './marker-families.mjs';
+import { hasLeftMarker, stripMarkers } from './marker-families.mjs';
 
 const SKIP_BLOCKS = new Set(['metadata', 'section-metadata', 'spacer', 'divider', 'app-spacer', 'app-divider', 'app-text']);
 const VIDEO = /\.(mp4|webm|mov|m3u8)(?:[?#]|$)/i;
@@ -66,8 +66,8 @@ const diffCounts = (a, b) => {
  * (a form note's label, a one-paragraph cell). Data placeholders ({origin}, {n}) aren't markers.
  */
 export function leftIn(html, main = mainOf(html)) {
-  const texts = [...main.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li')].filter((el) => LEFT_MARKER.test(el.textContent));
-  const cells = [...main.querySelectorAll('div')].filter((d) => [...d.childNodes].some((n) => n.nodeType === 3 && LEFT_MARKER.test(n.nodeValue)));
+  const texts = [...main.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li')].filter((el) => hasLeftMarker(el.textContent));
+  const cells = [...main.querySelectorAll('div')].filter((d) => [...d.childNodes].some((n) => n.nodeType === 3 && hasLeftMarker(n.nodeValue)));
   return [...texts, ...cells].map((el) => el.textContent.trim().slice(-60));
 }
 

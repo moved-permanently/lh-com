@@ -11,29 +11,22 @@
  * ("{origin}", "{COUNT}", "{lang}", a pattern's "{1,3}") are content and pass. The document's text is read: its tags
  * taken out, so a marker the markup splits ("{heading-<em>small</em>}") is one too; attribute values are no text.
  */
-import { countMarkers, familyOf, APP_MARKER } from './marker-families.mjs';
+import { countMarkers, markerGroups } from './marker-families.mjs';
 
-const BRACES = /\{([a-z][a-z0-9 ,:-]*)\}/g;
-
-/** A document's text: its tags out (a .plain.html, a whole DA document or plain text). */
-export const textOf = (html) => String(html || '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, '');
+// the elements that end a run of text (a paragraph's URL does not run into the next paragraph's marker)
+const BLOCK_TAG = /<\/?(?:p|h[1-6]|li|ul|ol|div|br|hr|table|thead|tbody|tr|td|th|picture|img|source|blockquote|main|section|header|footer|body|html|head)\b[^>]*>/gi;
+/** A document's text: its tags out, a block element's as a line break (a .plain.html, a whole DA document or plain text). */
+export const textOf = (html) => String(html || '').replace(/<!--[\s\S]*?-->/g, '').replace(BLOCK_TAG, '\n').replace(/<[^>]*>/g, '');
 
 /**
  * The style markers in a document's text, in document order, each as written ("{heading-small}",
- * "{full-width column-end}", "{spacer: medium, v2}"). Exactly the brace groups countMarkers counts.
+ * "{full-width column-end}", "{spacer: medium, v2}"). Exactly the brace groups countMarkers counts (marker-families.mjs
+ * markerGroups: a URL's placeholder, "…/{locale}?product=animal", is none, standing order 56).
  * @param {string} html
  * @returns {string[]}
  */
 export function markersIn(html) {
-  const text = textOf(html);
-  const found = [];
-  [...text.matchAll(BRACES)].forEach((m) => {
-    if (/:/.test(m[1])) return;
-    const tokens = m[1].split(/[\s,]+/).filter(Boolean);
-    if (tokens.length && tokens.every((t) => familyOf(t))) found.push([m.index, m[0]]);
-  });
-  [...text.matchAll(new RegExp(APP_MARKER.source, 'g'))].forEach((m) => found.push([m.index, m[0]]));
-  return found.sort((a, b) => a[0] - b[0]).map(([, m]) => m);
+  return markerGroups(textOf(html)).map((g) => g.text);
 }
 
 /** Whether a document's text holds a marker (countMarkers finds one). */
